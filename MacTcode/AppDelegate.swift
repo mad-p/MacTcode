@@ -44,10 +44,15 @@ func sigterm_handler(_ signo: Int32, _ info: UnsafeMutablePointer<__siginfo>?, _
 /// main
 @main
 class AppDelegate: NSObject, NSApplicationDelegate {
-    var server = IMKServer()
+    // IMKServerは正しい接続名で1回だけ生成する
+    var server: IMKServer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        self.server = IMKServer(name: Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String, bundleIdentifier: Bundle.main.bundleIdentifier)
+        let connectionName = Bundle.main.infoDictionary?["InputMethodConnectionName"] as? String
+        if connectionName == nil {
+            Log.i("★InputMethodConnectionName is missing in Info.plist")
+        }
+        self.server = IMKServer(name: connectionName, bundleIdentifier: Bundle.main.bundleIdentifier)
         Log.i("★AppDelegate launched self=\(ObjectIdentifier(self))")
 
         // 統計情報の初期化
