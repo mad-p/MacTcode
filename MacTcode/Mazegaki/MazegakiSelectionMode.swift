@@ -13,7 +13,8 @@ class MazegakiSelectionMode: Mode, ModeWithCandidates {
     let map = MazegakiSelectionMap.map
     let mazegaki: Mazegaki
     let hits: [MazegakiHit]
-    var candidateWindow: IMKCandidates?
+    // 候補ウィンドウはプロセス共有。所有はTcodeInputControllerのstaticに任せる
+    weak var candidateWindow: IMKCandidates?
     var candidateString: String = ""
     var row: Int
     init(mazegaki: Mazegaki!, hits: [MazegakiHit]) {

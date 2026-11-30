@@ -14,6 +14,20 @@ class TcodeInputController: IMKInputController, Controller {
     let inputLoggingMenuItem: NSMenuItem
 
     var modeStack: [Mode] = []
+    /// 候補ウィンドウはプロセス全体で1つを共有する (issue #75)。
+    /// IMKServerが内部で候補ウィンドウを所有しない参照で持っているらしく、
+    /// コントローラごとに生成するとコントローラ解放後にIMKServer内で
+    /// 解放済みオブジェクトにアクセスしてSIGSEGVになる疑いがある。
+    /// そのため一度生成したら解放せず、static で保持し続ける。
+    private static var sharedCandidateWindow: IMKCandidates?
+    private static func obtainSharedCandidateWindow(server: IMKServer!) -> IMKCandidates {
+        if let window = sharedCandidateWindow {
+            return window
+        }
+        let window = IMKCandidates(server: server, panelType: kIMKSingleRowSteppingCandidatePanel)!
+        sharedCandidateWindow = window
+        return window
+    }
     let candidateWindow: IMKCandidates
     var pendingKakutei: PendingKakuteiMode?
     var backspaceIgnore = 0
@@ -31,7 +45,7 @@ class TcodeInputController: IMKInputController, Controller {
         self.menuObj.addItem(withTitle: "サンプル設定ファイルを作成", action: #selector(createSampleConfigFile), keyEquivalent: "")
         self.inputLoggingMenuItem = self.menuObj.addItem(withTitle: "打鍵ログを開始", action: #selector(toggleInputLogging), keyEquivalent: "")
 
-        candidateWindow = IMKCandidates(server: server, panelType: kIMKSingleRowSteppingCandidatePanel)
+        candidateWindow = TcodeInputController.obtainSharedCandidateWindow(server: server)
         super.init(server: server, delegate: delegate, client: inputClient)
         setupCandidateWindow()
         Log.i("★★TcodeInputController: init self=\(ObjectIdentifier(self))")
@@ -87,11 +101,30 @@ class TcodeInputController: IMKInputController, Controller {
 
     override func inputControllerWillClose() {
         Log.i("★★TcodeInputController: inputControllerWillClose self=\(ObjectIdentifier(self))")
+        closeCandidateSelection()
         super.inputControllerWillClose()
+    }
+
+    /// 共有候補ウィンドウを使っている交ぜ書き選択モードがあれば閉じる。
+    /// 自分が表示していない場合は、他のコントローラの表示を隠さないよう何もしない。
+    private func closeCandidateSelection() {
+        for m in Array(modeStack) {
+            if let selection = m as? MazegakiSelectionMode {
+                selection.cancel()
+            }
+        }
+    }
+
+    override func activateServer(_ sender: Any!) {
+        Log.i("★activate self=\(ObjectIdentifier(self))")
+        // 共有ウィンドウなので、アクティブになるたびに選択キー設定を反映する
+        setupCandidateWindow()
+        super.activateServer(sender)
     }
     
     override func deactivateServer(_ sender: Any!) {
         Log.i("★deactivate")
+        closeCandidateSelection()
         // deactivate時にpendingKakuteiがあれば受容する
         if let pending = mode as? PendingKakuteiMode {
             Log.i("deactivate: accepting pendingKakutei")
