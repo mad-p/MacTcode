@@ -131,3 +131,29 @@ scripts/
   tests/
     run_tests.rb         # テストスクリプト
 ```
+
+---
+
+# クラッシュレポート集計スクリプト
+
+`crash_summary.rb` は MacTcode のクラッシュレポート（`.ips`）を集計し、日別・バージョン別・クラッシュパターン別の件数と、個別のクラッシュ一覧を表示します。issue #75（`_IMKServerLegacy` 内の SIGSEGV）が直ったかを確かめるために作ったものです。標準ライブラリだけで動くので、`bundle install` は要りません。
+
+```bash
+ruby scripts/crash_summary.rb                                  # 直近30日
+ruby scripts/crash_summary.rb --days 7                         # 直近7日
+ruby scripts/crash_summary.rb --since 2026-11-30               # 指定日〜今日
+ruby scripts/crash_summary.rb --since 2026-11-01 --until 2026-11-30
+ruby scripts/crash_summary.rb --dir ~/Downloads/reports        # 別の場所のレポート
+ruby scripts/crash_summary.rb ~/Downloads/MacTcode-*.ips       # ファイルを直接指定
+```
+
+| オプション | デフォルト | 説明 |
+|---|---|---|
+| `--since DATE` | — | 集計開始日。`--days` とは同時に指定できない |
+| `--until DATE` | 今日 | 集計終了日（この日を含む） |
+| `--days N` | 30 | 終了日から数えて直近 N 日 |
+| `--dir DIR` | `~/Library/Logs/DiagnosticReports` と `/Library/Logs/DiagnosticReports`（それぞれ `Retired` も含む） | レポートを探すディレクトリ。複数回指定できる |
+| `--frames N` | 3 | 未知のパターンを分類するときに使う、スタック上位のフレーム数 |
+| `--no-list` | — | 個別クラッシュ一覧を表示しない |
+
+issue #75 で知られている 2 パターン（`_serverGetsFirstShotAtWindowEvents` / `deactivateServer_CommonWithClientWrapper`）は `#75 ...` という名前で分類されます。
